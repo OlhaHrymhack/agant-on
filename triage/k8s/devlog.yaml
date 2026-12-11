@@ -1,0 +1,61 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: devlog-data
+  labels: {app: devlog}
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: standard
+  resources:
+    requests: {storage: 1Gi}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: devlog
+  labels: {app: devlog}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: devlog}
+  template:
+    metadata:
+      labels: {app: devlog}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000   # користувач node з образу
+        fsGroup: 1000
+      containers:
+        - name: devlog
+          image: devlog:d57a3fb
+          imagePullPolicy: IfNotPresent   # образ уже на ноді
+          ports:
+            - containerPort: 3000
+          env:
+            - {name: AI_MODE, value: demo}
+            - {name: DATABASE_URL, value: "file:/app/data/devlog.db"}
+          readinessProbe:
+            httpGet: {path: /api/health, port: 3000}
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {memory: 512Mi}
+          volumeMounts:
+            - {name: data, mountPath: /app/data}
+      volumes:
+        - name: data
+          persistentVolumeClaim: {claimName: devlog-data}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: devlog
+  labels: {app: devlog}
+spec:
+  selector: {app: devlog}
+  ports:
+    - port: 3000
+      targetPort: 3000

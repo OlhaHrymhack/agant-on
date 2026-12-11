@@ -1,0 +1,3 @@
+LAST SEEN   TYPE      REASON    OBJECT                           MESSAGE
+35s         Normal    BackOff   pod/devlog-db-6cbb66db94-c56ks   Back-off pulling image "registry.invalid/devlog-db:1"
+35s         Warning   Failed    pod/devlog-db-6cbb66db94-c56ks   Error: ImagePullBackOff

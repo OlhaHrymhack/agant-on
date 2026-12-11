@@ -1,0 +1,14 @@
+NAME                     READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/devlog   1/1     1            1           25s
+
+NAME                         READY   STATUS    RESTARTS   AGE
+pod/devlog-b98b98549-j42rf   1/1     Running   0          25s
+
+NAME                 TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)    AGE
+service/devlog       ClusterIP   10.96.117.102   <none>        3000/TCP   25s
+service/kubernetes   ClusterIP   10.96.0.1       <none>        443/TCP    7d2h
+
+NAME                                STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/devlog-data   Bound    pvc-dca725a2-0f61-4164-9bc5-a24bc3b46d07   1Gi        RWO            standard       <unset>                 25s
+
+{"status":"ok","aiMode":"demo","agentQuota":false}
