@@ -1,0 +1,13 @@
+diff --git a/cmd/alwayson/main.go b/cmd/alwayson/main.go
+index ce494a5..03bebdd 100644
+--- a/cmd/alwayson/main.go
++++ b/cmd/alwayson/main.go
+@@ -264,7 +264,7 @@ func run() error {
+ 	}
+ 	tools := mcpserver.NewGateway(mcpserver.NewInternal(sources, log), mcpMgr, mcpserver.GatewayOptions{
+ 		AllowTools:  cfg.AllowToolsFor(),
+-		AllowOwners: []string{"triageagent-dev"},
++		AllowOwners: []string{"triageagent-dev", "OlhaHrymhack"},
+ 		KubeContext: cluster.Context,
+ 		Log:         log,
+ 	})

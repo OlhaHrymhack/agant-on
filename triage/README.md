@@ -2,50 +2,80 @@
 
 Курс Always-on Agents (fwdays). Агент [alwayson](https://github.com/triageagent-dev/alwayson) спостерігає за Kubernetes Events у локальному кластері KinD, застосунок — [DevLog](https://github.com/OlhaHrymhack/DevLog).
 
-**Статус: у роботі.**
+## Завдання і стан
 
-## Інцидент
+| Завдання | Стан |
+|---|---|
+| 1. Власне середовище й агент (запуск із готового репо) | ✅ |
+| 2а. MCP для k8s і GitHub | ✅ |
+| 2б. Знайти коректну версію образу `atecontroller` (Agent Substrate) | ⛔ у роботі |
 
-alwayson відкрив `iss-1` (critical): под `devlog-db` у стані `ImagePullBackOff`.
+## Середовище
 
-- Образ `registry.invalid/devlog-db:1`: домен `.invalid` не існує, образ не завантажиться ніколи.
-- `managedFields` показує `manager: kubectl-create`, тобто Deployment створено вручну, а не з маніфесту. У репозиторіях alwayson і DevLog його немає.
-- DevLog використовує SQLite (файл), окремий сервер бази йому не потрібен.
+KinD (кластер `alwayson`), x-ray з Ollama `nomic-embed-text`, alwayson із Gemini.
 
-**Виправлення:** зайвий Deployment `devlog-db` видалено, натомість розгорнуто сам DevLog.
+| Що | Звідки |
+|---|---|
+| Сервіси на Graph | [x-ray/devlog-services.json](x-ray/devlog-services.json), карта `devlog-services` |
+| Карта коду DevLog | `xray-parser graph snapshot -repo devlog=<шлях>`, карта `devlog` |
+| Застосунок у кластері | [k8s/devlog.yaml](k8s/devlog.yaml) |
 
-`iss-1` після видалення не закривається сам: alwayson закриває issues лише через reflection із прапорцем `--reflection-issue-actions`.
+## MCP: k8s і GitHub
 
-## Як запустити
+```bash
+XRAY_MAP=devlog-services ./run-local.sh \
+  --mcp-server=gh=https://api.githubcopilot.com/mcp/ \
+  --reflection-prompt-seed=docs/reflection-system-prompt.md \
+  --chat-prompt-seed=docs/chat-system-prompt.md \
+  --reflection-model=gemini-3.5-flash-lite \
+  --reflection-issue-actions
+```
 
-Потрібні Docker, KinD (кластер `alwayson`), `kubectl` і клон DevLog (коміт `d57a3fb`).
+- `run-local.sh` — мій локальний скрипт: читає `.env`, додає k8s (`kubernetes-mcp-server`, `read_only = true`) та x-ray.
+- GitHub: fine-grained токен лише на читання, змінна `MCP_GH_TOKEN` у `.env`, якого немає в git.
+- alwayson дозволяє інструментам GitHub лише репозиторії `triageagent-dev` (`cmd/alwayson/main.go`). Я додала свій акаунт: [patches/alwayson-allow-owners.diff](patches/alwayson-allow-owners.diff).
+
+![k8s працює, gh ще заблокований кодом](evidence/09-chat-k8s-gh-blocked.jpg)
+![gh працює після зміни](evidence/10-chat-gh-ok.jpg)
+
+## Інцидент 1: `devlog-db`
+
+1. alwayson відкрив critical issue: под `devlog-db` у `ImagePullBackOff`.
+2. Образ `registry.invalid/devlog-db:1` не може існувати: домен `.invalid`.
+3. `managedFields` показує `kubectl-create`: Deployment створено вручну, у репозиторіях його немає.
+4. DevLog використовує SQLite (файл), окремий сервер бази не потрібен.
+5. Виправлення: зайвий Deployment видалено, натомість розгорнуто DevLog.
+
+![Граф до виправлення](evidence/05-graph-before.jpg)
+![Деталі issue](evidence/07-iss-1-details-before.jpg)
+
+## Інцидент 2: DevLog (навмисна поломка для перевірки)
+
+1. `kubectl set image deployment/devlog devlog=devlog:broken`.
+2. alwayson побачив `ErrImagePull` і `ImagePullBackOff`, відкрив critical issue на сервісі `devlog`.
+3. Виправлення **декларативне**: `kubectl apply -f k8s/devlog.yaml`. Правильна версія записана в маніфесті в репозиторії, а не набрана вручну в `set image`.
+4. Перевірка: под `1/1 Running`, образ `devlog:d57a3fb`, `/api/health` відповідає `ok`.
+
+Issues після відновлення на момент запису лишалися `open` ([14](evidence/14-issues-after-recovery.json)): reflection їх ще не закрив.
+
+![Events](evidence/12-events-devlog-broken.jpg)
+![Issues](evidence/13-issues-devlog.jpg)
+![Graph](evidence/11-graph-devlog-broken.jpg)
+
+## Як відтворити DevLog
+
+Потрібні Docker, KinD (кластер `alwayson`), `kubectl` і клон DevLog (коміт `d57a3fb`). Команди запускати з теки `triage/`.
 
 ```bash
 docker build -t devlog:d57a3fb <шлях до DevLog>
 kind load docker-image devlog:d57a3fb --name alwayson
 kubectl --context kind-alwayson -n default apply -f k8s/devlog.yaml
-kubectl --context kind-alwayson -n default rollout status deployment/devlog
 kubectl --context kind-alwayson -n default port-forward service/devlog 3000:3000
 ```
 
-DevLog працює в demo-режимі, ключ OpenAI не потрібен. База лежить на PVC `devlog-data`.
+## Ще треба (2б)
 
-## Докази
-
-| Файл | Що показує |
-|---|---|
-| [01](evidence/01-devlog-db-deployment-before.yaml) | Deployment `devlog-db` до видалення |
-| [02](evidence/02-devlog-db-pod-describe-before.txt) | `describe` пода |
-| [03](evidence/03-default-events-before.txt) | Events `ImagePullBackOff` |
-| [04](evidence/04-issues-before.json) | Issues агента |
-| [08](evidence/08-devlog-deployed.txt) | DevLog після розгортання |
-
-![Граф сервісів до виправлення](evidence/05-graph-before.jpg)
-![Список issues](evidence/06-issues-before.jpg)
-![Деталі iss-1](evidence/07-iss-1-details-before.jpg)
-
-## Ще треба
-
-- [ ] Побудувати карту коду DevLog в x-ray і перезапустити alwayson з `--xray-map=devlog`
-- [ ] Закрити `iss-1` через reflection
-- [ ] Перевірити, що події DevLog видно в Events та Issues
+- [ ] Розгорнути `atecontroller` з неіснуючим тегом образу.
+- [ ] Агент через k8s MCP знаходить образ, що не завантажується.
+- [ ] Агент через GitHub MCP перевіряє релізи [agent-substrate/substrate](https://github.com/agent-substrate/substrate/releases) і називає коректну версію.
+- [ ] Виправити тег у маніфесті, застосувати, перевірити.

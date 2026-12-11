@@ -1,0 +1,5 @@
+[
+  {"kind": "service", "name": "devlog", "description": "DevLog task tracker: Next.js app with an embedded SQLite file database", "team": "devlog", "domain": "devlog", "tier": 1, "calls": [], "attrs": {"blast_radius": "0.8", "namespace": "default"}},
+  {"kind": "service", "name": "coredns", "description": "Cluster DNS in the local kind cluster", "team": "demo-platform", "domain": "platform", "tier": 2, "calls": [], "attrs": {"blast_radius": "0.3", "namespace": "kube-system"}},
+  {"kind": "service", "name": "local-path-provisioner", "description": "Local volume provisioner in the kind cluster", "team": "demo-platform", "domain": "platform", "tier": 3, "calls": [], "attrs": {"blast_radius": "0.1", "namespace": "local-path-storage"}}
+]
